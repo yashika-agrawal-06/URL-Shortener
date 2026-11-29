@@ -111,6 +111,7 @@ pipeline {
                     passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                 )]) {
                     sh '''
+                        set -e
                         set +x
                         export AWS_DEFAULT_REGION=us-east-1
 
@@ -129,11 +130,58 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to EKS') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'aws-jenkins-deploy',
+                    usernameVariable: 'AWS_ACCESS_KEY_ID',
+                    passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+                )]) {
+                    sh '''
+                        set -e
+                        set +x
+                        export AWS_DEFAULT_REGION=us-east-1
+
+                        KUBECONFIG="$WORKSPACE/kubeconfig"
+                        NAMESPACE="url-shortener"
+                        DEPLOYMENT="url-shortener"
+                        IMAGE="${DOCKER_IMAGE}:${BUILD_NUMBER}"
+
+                        CONTAINER_NAME=$(kubectl \
+                            --kubeconfig "$KUBECONFIG" \
+                            get deployment "$DEPLOYMENT" \
+                            --namespace "$NAMESPACE" \
+                            -o jsonpath='{.spec.template.spec.containers[0].name}')
+
+                        if [ -z "$CONTAINER_NAME" ]; then
+                            echo "Could not find app container name"
+                            exit 1
+                        fi
+
+                        echo "Deploying image: $IMAGE"
+                        echo "Container: $CONTAINER_NAME"
+
+                        kubectl --kubeconfig "$KUBECONFIG" \
+                            set image deployment/"$DEPLOYMENT" \
+                            "$CONTAINER_NAME=$IMAGE" \
+                            --namespace "$NAMESPACE"
+
+                        kubectl --kubeconfig "$KUBECONFIG" \
+                            rollout status deployment/"$DEPLOYMENT" \
+                            --namespace "$NAMESPACE" \
+                            --timeout=180s
+
+                        echo "Deployment completed successfully."
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'CI build, tests, Docker Hub push, and EKS access verification completed!'
+            echo 'CI tests, Docker build, Docker Hub push, EKS verification, and deployment completed!'
         }
 
         failure {
