@@ -21,13 +21,53 @@ pipeline {
         stage('Install and Test') {
             steps {
                 sh '''
+                    set -e
+
+                    REDIS_CONTAINER="url-shortener-ci-redis-${BUILD_NUMBER}"
+
+                    docker run -d \
+                        --name "$REDIS_CONTAINER" \
+                        --health-cmd "redis-cli ping" \
+                        --health-interval 2s \
+                        --health-timeout 1s \
+                        --health-retries 15 \
+                        redis:7-alpine
+
+                    cleanup() {
+                        docker rm -f "$REDIS_CONTAINER" >/dev/null 2>&1 || true
+                    }
+
+                    trap cleanup EXIT
+
+                    STATUS=""
+
+                    for i in $(seq 1 30); do
+                        STATUS=$(docker inspect \
+                            -f '{{.State.Health.Status}}' \
+                            "$REDIS_CONTAINER")
+
+                        if [ "$STATUS" = "healthy" ]; then
+                            break
+                        fi
+
+                        sleep 1
+                    done
+
+                    if [ "$STATUS" != "healthy" ]; then
+                        echo "Redis did not become healthy"
+                        exit 1
+                    fi
+
                     docker run --rm \
-                    -u "$(id -u):$(id -g)" \
-                    -e HOME=/tmp \
-                    -v "$WORKSPACE:/workspace" \
-                    -w /workspace \
-                    ${NODE_IMAGE} \
-                    sh -lc "npm ci && npm test"
+                        --link "$REDIS_CONTAINER:redis" \
+                        -u "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -e REDIS_HOST=redis \
+                        -e REDIS_PORT=6379 \
+                        -v "$WORKSPACE:/workspace" \
+                        -w /workspace \
+                        ${NODE_IMAGE} \
+                        sh -lc "npm ci && npm test"
                 '''
             }
         }
@@ -36,7 +76,7 @@ pipeline {
             steps {
                 sh '''
                     docker build \
-                    -t ${DOCKER_IMAGE}:${BUILD_NUMBER} .
+                        -t ${DOCKER_IMAGE}:${BUILD_NUMBER} .
                 '''
             }
         }
@@ -50,7 +90,7 @@ pipeline {
                 )]) {
                     sh '''
                         echo "$DOCKER_TOKEN" | docker login \
-                        -u "$DOCKER_USER" --password-stdin
+                            -u "$DOCKER_USER" --password-stdin
 
                         docker push ${DOCKER_IMAGE}:${BUILD_NUMBER}
 
