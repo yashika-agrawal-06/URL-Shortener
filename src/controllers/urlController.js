@@ -1,6 +1,4 @@
 import { generateShortCode, saveUrl, getUrlByCode } from '../services/urlServices.js';
-// const { generateShortCode, saveUrl, getUrlByCode } = require('../services/urlServices');
-
 
 const isValidUrl = (url) => {
   try {
@@ -11,31 +9,35 @@ const isValidUrl = (url) => {
   }
 };
 
-
-
 export const shortenUrl = async (req, res) => {
-    try {
-      console.log('Received request:', req.body);
-      const { originalUrl } = req.body;
-  
-      if (typeof originalUrl !== 'string') {
-        return res.status(400).json({ error: 'Invalid input: originalUrl must be a string' });
-      }
+  try {
+    console.log('Received request:', req.body);
+    const { originalUrl } = req.body;
 
-      if (!isValidUrl(originalUrl)) {
-        return res.status(400).json({ error: 'Invalid URL' });
-      }
-  
-      const code = await generateShortCode(); // make sure generateShortCode is async
-      await saveUrl(code, originalUrl);
-  
-      console.log('Short URL saved');
-      const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
-      res.json({ shortUrl: `${baseUrl}/api/${code}` });
-    } catch (err) {
-      console.error('Error in shortenUrl:', err);
-      res.status(500).json({ error: 'Internal Server Error' });
+    if (typeof originalUrl !== 'string') {
+      return res.status(400).json({
+        error: 'Invalid input: originalUrl must be a string'
+      });
     }
+
+    if (!isValidUrl(originalUrl)) {
+      return res.status(400).json({ error: 'Invalid URL' });
+    }
+
+    const code = await generateShortCode();
+    await saveUrl(code, originalUrl);
+
+    console.log('Short URL saved');
+
+    const base = (
+      process.env.BASE_URL || `${req.protocol}://${req.get('host')}`
+    ).replace(/\/$/, '');
+
+    res.json({ shortUrl: `${base}/api/${code}` });
+  } catch (err) {
+    console.error('Error in shortenUrl:', err);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
 };
 
 export const redirectUrl = async (req, res) => {
@@ -54,5 +56,3 @@ export const redirectUrl = async (req, res) => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
-
-

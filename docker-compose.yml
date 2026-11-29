@@ -1,35 +1,38 @@
-
 services:
-  # Node app container
-  app:
-    build: .
-    ports:
-      - "3000:3000"  # Map host port 3000 to container port 3000
-    environment:
-      - NODE_ENV=production
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-    depends_on:
-      - redis  # Wait for Redis to be ready before starting the app
-    volumes:
-      - .:/app
-
-  # Redis container
+  # Redis container (your Docker Hub image)
   redis:
-    image: redis:alpine
-    ports:
-      - "6379:6379"  # Expose Redis port to the host machine
+    image: vaibhavakumarshrivastav/url-shortener-redis:latest
+    volumes:
+      - redis-data:/data        # keeps data across restarts
+    restart: unless-stopped
+    # no ports: only the app needs Redis, over the compose network
+
+  # Node app container (your Docker Hub image)
+  app:
+    image: vaibhavakumarshrivastav/url-shortener:latest
     environment:
-    - REDIS_HOST=redis
-    - REDIS_PORT=6379
-  
-  # Nginx Container
+      - NODE_ENV=${NODE_ENV:-production}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - BASE_URL=${BASE_URL:-http://localhost}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    # no ports: nginx is the entry point
+
+  # Nginx container
   nginx:
     image: nginx:alpine
     ports:
       - "80:80"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-      - ./public:/usr/share/nginx/html
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./public:/usr/share/nginx/html:ro
     depends_on:
-      - app
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redis-data:
