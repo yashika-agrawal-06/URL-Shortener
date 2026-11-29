@@ -30,8 +30,8 @@ export const shortenUrl = async (req, res) => {
       await saveUrl(code, originalUrl);
   
       console.log('Short URL saved');
-      const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
-      res.json({ shortUrl: `${baseUrl}/api/${code}` });
+      const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+      res.json({ shortUrl: `${base}/api/${code}` });
     } catch (err) {
       console.error('Error in shortenUrl:', err);
       res.status(500).json({ error: 'Internal Server Error' });
