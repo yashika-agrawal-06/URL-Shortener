@@ -55,11 +55,21 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Application') {
+            steps {
+                sh '''
+                    docker compose pull
+                    docker compose up -d --remove-orphans
+                    docker compose ps
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo 'CI/CD Pipeline completed successfully!'
+            echo 'CI/CD Pipeline and Deployment completed successfully!'
         }
 
         failure {
