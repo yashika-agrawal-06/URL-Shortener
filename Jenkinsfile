@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -89,6 +90,8 @@ pipeline {
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
                     sh '''
+                        set +x
+
                         echo "$DOCKER_TOKEN" | docker login \
                             -u "$DOCKER_USER" --password-stdin
 
@@ -99,11 +102,34 @@ pipeline {
                 }
             }
         }
+
+        stage('Verify AWS Access') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'aws-jenkins-deploy',
+                    usernameVariable: 'AWS_ACCESS_KEY_ID',
+                    passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+                )]) {
+                    sh '''
+                        set +x
+                        export AWS_DEFAULT_REGION=us-east-1
+
+                        aws sts get-caller-identity
+
+                        aws eks describe-cluster \
+                            --name url-shortener-lab \
+                            --region us-east-1 \
+                            --query 'cluster.status' \
+                            --output text
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'CI build, tests, and Docker Hub push completed!'
+            echo 'CI build, tests, Docker Hub push, and AWS verification completed!'
         }
 
         failure {

@@ -1,4 +1,5 @@
-﻿apiVersion: apps/v1
+﻿
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: url-shortener
@@ -19,10 +20,16 @@ spec:
           command:
             - sh
             - -c
-            - until redis-cli -h redis -p 6379 ping; do echo "Waiting for Redis..."; sleep 2; done
+            - until redis-cli --no-auth-warning -h redis -p 6379 -a "$REDIS_PASSWORD" ping; do echo "Waiting for Redis..."; sleep 2; done
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: REDIS_PASSWORD
       containers:
         - name: app
-          image: vaibhavakumarshrivastav/url-shortener:latest
+          image: vaibhakumarshrivastav/url-shortener:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 3000
@@ -33,6 +40,11 @@ spec:
               value: production
             - name: REDIS_URL
               value: redis://redis:6379
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: REDIS_PASSWORD
           resources:
             requests:
               cpu: 100m

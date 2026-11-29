@@ -2,7 +2,10 @@ import { createClient } from 'redis';
 
 const redisUrl = process.env.REDIS_URL || `redis://${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || 6379}`;
 
-export const client = createClient({ url: redisUrl });
+export const client = createClient({
+  url: redisUrl,
+  password: process.env.REDIS_PASSWORD || undefined,
+});
 
 client.on('connect', () => {
   console.log('✅ Connected to Redis');

@@ -1,15 +1,21 @@
+
 import { createClient } from 'redis';
 
-const redisUrl = process.env.REDIS_URL || `redis://${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || 6379}`;
+const redisUrl =
+  process.env.REDIS_URL ||
+  `redis://${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || 6379}`;
 
-export const client = createClient({ url: redisUrl });
+export const client = createClient({
+  url: redisUrl,
+  password: process.env.REDIS_PASSWORD || undefined,
+});
 
 client.on('connect', () => {
-  console.log('✅ Connected to Redis');
+  console.log('Connected to Redis');
 });
 
 client.on('error', (err) => {
-  console.error('❌ Redis error:', err);
+  console.error('Redis error:', err);
 });
 
 await client.connect();
