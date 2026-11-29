@@ -3,7 +3,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'vaibhakumarakumarshrivastav/url-shortener'
+        DOCKER_IMAGE = 'shivasingh4518/url-shortener'
     }
 
     stages {

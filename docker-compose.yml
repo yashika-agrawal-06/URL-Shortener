@@ -2,7 +2,7 @@
 services:
   # Node app container
   app:
-    image: vaibhakumarakumarshrivastav/url-shortener:latest
+    image: shivasingh4518/url-shortener:latest
     ports:
       - "3000:3000"
     environment:
