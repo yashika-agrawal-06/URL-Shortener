@@ -103,7 +103,7 @@ pipeline {
             }
         }
 
-        stage('Verify AWS Access') {
+        stage('Verify EKS Access') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'aws-jenkins-deploy',
@@ -116,11 +116,15 @@ pipeline {
 
                         aws sts get-caller-identity
 
-                        aws eks describe-cluster \
+                        aws eks update-kubeconfig \
                             --name url-shortener-lab \
                             --region us-east-1 \
-                            --query 'cluster.status' \
-                            --output text
+                            --alias jenkins-url-shortener-eks \
+                            --kubeconfig "$WORKSPACE/kubeconfig"
+
+                        kubectl --kubeconfig "$WORKSPACE/kubeconfig" \
+                            get deployment url-shortener \
+                            --namespace url-shortener
                     '''
                 }
             }
@@ -129,7 +133,7 @@ pipeline {
 
     post {
         success {
-            echo 'CI build, tests, Docker Hub push, and AWS verification completed!'
+            echo 'CI build, tests, Docker Hub push, and EKS access verification completed!'
         }
 
         failure {
